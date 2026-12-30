@@ -18,7 +18,7 @@ const plain = (status, text = "") =>
 export default {
   async fetch(request, env) {
     const [, route, session] = new URL(request.url).pathname.split("/");
-    if (!["mcp", "poll", "reply"].includes(route) || !/^[0-9a-f]{32}$/.test(session || ""))
+    if (!["mcp", "poll", "reply"].includes(route) || !/^[0-9a-f]{16,32}$/.test(session || ""))
       return plain(404);
     if (request.method !== "POST") return plain(405);
     return env.SESSIONS.get(env.SESSIONS.idFromName(session)).fetch(request);

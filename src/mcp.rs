@@ -86,11 +86,11 @@ impl Mcp {
             wifi: false,
             port: PORT,
             require_token: true,
-            token: random_hex(24).unwrap_or_default(),
+            token: random_hex(12).unwrap_or_default(),
             show_token: false,
             allow: [true, false, true, false],
             relay: String::new(),
-            session: random_hex(16).unwrap_or_default(),
+            session: random_hex(8).unwrap_or_default(),
             secret: random_hex(24).unwrap_or_default(),
             rx: None,
             stop: Arc::new(AtomicBool::new(true)),
@@ -150,7 +150,7 @@ impl Mcp {
     fn start(&mut self) {
         self.stop_server();
         // Tanpa angka acak, token bisa ditebak: jangan menyala.
-        if self.token.len() < 32 || self.secret.len() < 32 || self.session.len() < 32 {
+        if self.token.len() < 24 || self.secret.len() < 32 || self.session.len() < 16 {
             self.local_status = "Gagal membuat token acak".into();
             return;
         }
@@ -646,7 +646,7 @@ pub fn draw(app: &mut App, input: &Input, u: f32) {
                 app.message = "Token disalin".into();
             }
             if button(input, at(182.0, 158.0, 90.0), "Ganti token", false) {
-                if let Some(t) = random_hex(24) {
+                if let Some(t) = random_hex(12) {
                     m.token = t;
                     m.apply();
                 }
@@ -697,7 +697,7 @@ pub fn draw(app: &mut App, input: &Input, u: f32) {
                 }
             }
             if button(input, at(106.0, 116.0, 100.0), "URL baru", false) {
-                if let Some(s) = random_hex(16) {
+                if let Some(s) = random_hex(8) {
                     m.session = s;
                     m.apply();
                 }
