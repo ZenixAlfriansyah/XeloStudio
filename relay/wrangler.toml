@@ -1,6 +1,9 @@
 name = "xelo-relay"
 main = "worker.js"
 compatibility_date = "2026-01-01"
+# Alamat lama tetap hidup untuk APK yang sudah terpasang.
+workers_dev = true
+routes = [{ pattern = "xelo3d.my.id", custom_domain = true }]
 
 [[durable_objects.bindings]]
 name = "SESSIONS"
