@@ -1,0 +1,47 @@
+[package]
+name = "xelo"
+version = "0.4.0"
+edition = "2021"
+authors = ["Kenzylynx"]
+
+[dependencies]
+macroquad = "0.4"
+
+[profile.dev]
+opt-level = 2
+
+[package.metadata.android]
+# Nama paket harus diakhiri nama crate, kalau tidak aplikasi langsung tertutup.
+package_name = "com.kenzylynx.xelo"
+label = "Xelo"
+# Naikkan tiap rilis. GitHub Actions menimpa version_code dengan nomor build.
+version_code = 2
+version_name = "0.4.0-beta"
+# Ikon aplikasi ada di folder res/.
+res = "res"
+icon = "@mipmap/ic_launcher"
+build_targets = ["armv7-linux-androideabi", "aarch64-linux-android"]
+fullscreen = true
+target_sdk_version = 30
+
+# Untuk membuka berkas impor dan menulis ke folder Xelo.
+[[package.metadata.android.permission]]
+name = "android.permission.MANAGE_EXTERNAL_STORAGE"
+
+[[package.metadata.android.permission]]
+name = "android.permission.WRITE_EXTERNAL_STORAGE"
+
+[[package.metadata.android.permission]]
+name = "android.permission.READ_EXTERNAL_STORAGE"
+
+[package.metadata.android.activity_attributes]
+"android:screenOrientation" = "sensorLandscape"
+"android:exported" = "true"
+
+# Server MCP (mati secara bawaan) dan relay.
+[[package.metadata.android.permission]]
+name = "android.permission.INTERNET"
+
+# Android 10: tetap boleh menulis ke penyimpanan bersama.
+[package.metadata.android.application_attributes]
+"android:requestLegacyExternalStorage" = "true"

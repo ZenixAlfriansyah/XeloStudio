@@ -1,0 +1,7 @@
+# Kunci tanda tangan tidak boleh masuk repository.
+*.p12
+*.jks
+*.keystore
+*KEYSTORE*
+Kunci-Xelo*
+target/
