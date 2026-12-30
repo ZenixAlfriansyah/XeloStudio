@@ -18,6 +18,11 @@ use std::time::Duration;
 const PORT: u16 = 44787;
 const MAX_BODY: usize = 1024 * 1024;
 
+/// Relay bawaan, diisi saat build (variabel XELO_RELAY di GitHub).
+fn default_relay() -> String {
+    option_env!("XELO_RELAY").unwrap_or("").trim().trim_end_matches('/').to_string()
+}
+
 struct Request {
     body: String,
     reply: SyncSender<Option<String>>,
@@ -115,6 +120,9 @@ impl Mcp {
                 _ => {}
             }
         }
+        if m.relay.is_empty() {
+            m.relay = default_relay();
+        }
         if m.on {
             m.start();
         }
@@ -186,6 +194,8 @@ impl Mcp {
     fn public_url(&self) -> String {
         if self.relay.is_empty() {
             String::new()
+        } else if self.require_token {
+            format!("{}/mcp/{}/{}", self.relay, self.session, self.token)
         } else {
             format!("{}/mcp/{}", self.relay, self.session)
         }
@@ -664,6 +674,7 @@ pub fn draw(app: &mut App, input: &Input, u: f32) {
                 text("Nyalakan 'Izinkan dari Wi-Fi' di tab Umum dulu.", 42.0, yellow);
             }
             if button(input, at(0.0, 49.0, 100.0), "Salin URL lokal", false) {
+                // Hanya untuk program di komputer atau HP yang sama jaringan.
                 clipboard_set(&m.local_url());
                 app.message = "URL lokal disalin".into();
             }
@@ -674,10 +685,16 @@ pub fn draw(app: &mut App, input: &Input, u: f32) {
                 app.message = "Konfigurasi Antigravity disalin".into();
             }
             text("Alamat internet (lewat relay)", 92.0, white);
-            text(if public.is_empty() { "Salin alamat relay Anda (https://...), lalu ketuk Tempel." } else { &public }, 108.0, dim);
-            if button(input, at(0.0, 116.0, 100.0), "Salin URL", false) && !public.is_empty() {
-                clipboard_set(&public);
-                app.message = "URL disalin".into();
+            // Token di ujung URL disamarkan di layar.
+            let shown = if public.is_empty() { "Relay belum dipasang. Salin alamat relay, lalu ketuk Tempel.".into() } else { short(&public, 62) };
+            text(&shown, 108.0, dim);
+            if button(input, at(0.0, 116.0, 100.0), "Salin URL", !public.is_empty()) {
+                if public.is_empty() {
+                    app.message = "Belum ada URL: relay belum dipasang".into();
+                } else {
+                    clipboard_set(&public);
+                    app.message = "URL disalin".into();
+                }
             }
             if button(input, at(106.0, 116.0, 100.0), "URL baru", false) {
                 if let Some(s) = random_hex(16) {
@@ -699,7 +716,8 @@ pub fn draw(app: &mut App, input: &Input, u: f32) {
                 m.relay.clear();
                 m.apply();
             }
-            text("Biarkan Xelo tetap terbuka di layar selama AI bekerja.", 160.0, yellow);
+            text("Claude: Konektor > Tambah konektor kustom, lalu tempel URL.", 158.0, white);
+            text("Biarkan Xelo tetap terbuka di layar selama AI bekerja.", 173.0, yellow);
         }
         Page::Activity => {
             if m.log.is_empty() {
@@ -711,4 +729,6 @@ pub fn draw(app: &mut App, input: &Input, u: f32) {
             }
         }
     }
+    // Pesan aplikasi tertutup panel ini, jadi ditampilkan lagi di sini.
+    label(&app.message, x, r.y + r.h - 9.0 * u, 11.0 * u, yellow);
 }

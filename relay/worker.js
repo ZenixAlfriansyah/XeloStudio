@@ -1,5 +1,5 @@
 // Relay MCP Xelo untuk Cloudflare Workers.
-// AI  -> POST /mcp/<sesi>                      (menunggu balasan dari HP)
+// AI  -> POST /mcp/<sesi>/<token>              (menunggu balasan dari HP)
 // HP  -> POST /poll/<sesi>                     (mengambil pekerjaan)
 // HP  -> POST /reply/<sesi>/<nomor>/<status>   (mengirim balasan)
 // Relay tidak menyimpan proyek. Token dari AI diteruskan dan diperiksa oleh HP.
@@ -36,12 +36,13 @@ export class Session {
 
   async fetch(request) {
     const [, route, , number, status] = new URL(request.url).pathname.split("/");
+    // Untuk /mcp bagian ketiga adalah token: Claude hanya menerima URL, tanpa header.
     const limit = route === "reply" ? MAX_REPLY : MAX_REQUEST;
     if (Number(request.headers.get("Content-Length") || 0) > limit) return plain(413);
     const body = await request.text();
     if (body.length > limit) return plain(413);
 
-    if (route === "mcp") return this.ask(request.headers.get("Authorization") || "", body);
+    if (route === "mcp") return this.ask(request.headers.get("Authorization") || (number ? `Bearer ${number}` : ""), body);
 
     // Hanya HP pemilik sesi: rahasia pertama yang datang disimpan.
     const secret = request.headers.get("X-Device-Secret") || "";

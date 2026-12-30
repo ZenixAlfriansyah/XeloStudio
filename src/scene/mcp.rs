@@ -103,7 +103,7 @@ pub fn handle(host: &mut dyn Host, body: &str) -> Option<String> {
     let result = match message.get("method").text() {
         Some("initialize") => {
             let version = params.get("protocolVersion").text().unwrap_or("2025-06-18");
-            format!(r#"{{"protocolVersion":{},"capabilities":{{"tools":{{}}}},"serverInfo":{{"name":"Xelo","version":"0.3.0"}},"instructions":"Xelo is a 3D editor on the user's phone. Y is up. Call get_scene first and use render_image to check results."}}"#, json_text(version))
+            format!(r#"{{"protocolVersion":{},"capabilities":{{"tools":{{}}}},"serverInfo":{{"name":"Xelo","version":"{}"}},"instructions":"Xelo is a 3D editor on the user's phone. Y is up. Call get_scene first and use render_image to check results."}}"#, json_text(version), option_env!("CARGO_PKG_VERSION").unwrap_or("0.4.0"))
         }
         Some("ping") => "{}".into(),
         Some("tools/list") => tool_list(),

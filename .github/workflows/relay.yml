@@ -1,0 +1,18 @@
+# Memasang relay MCP ke Cloudflare tanpa komputer. Jalankan manual dari tab Actions.
+name: Pasang Relay
+
+on:
+  workflow_dispatch:
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy ke Cloudflare
+        working-directory: relay
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Secret CLOUDFLARE_API_TOKEN belum diisi"; exit 1; }
+          npx --yes wrangler@4 deploy
