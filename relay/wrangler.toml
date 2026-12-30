@@ -3,7 +3,12 @@ main = "worker.js"
 compatibility_date = "2026-01-01"
 # Alamat lama tetap hidup untuk APK yang sudah terpasang.
 workers_dev = true
-routes = [{ pattern = "xelo3d.my.id", custom_domain = true }]
+# Hanya jalur relay; halaman utama domain dipakai website (xelo-web).
+routes = [
+  { pattern = "xelostudio.my.id/mcp/*", zone_name = "xelostudio.my.id" },
+  { pattern = "xelostudio.my.id/poll/*", zone_name = "xelostudio.my.id" },
+  { pattern = "xelostudio.my.id/reply/*", zone_name = "xelostudio.my.id" },
+]
 
 [[durable_objects.bindings]]
 name = "SESSIONS"

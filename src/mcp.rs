@@ -120,7 +120,8 @@ impl Mcp {
                 _ => {}
             }
         }
-        if m.relay.is_empty() {
+        // Alamat bawaan lama yang tersimpan ikut pindah ke yang baru.
+        if m.relay.is_empty() || (m.relay == "https://xelo-relay.kaizusmp.workers.dev" && !default_relay().is_empty()) {
             m.relay = default_relay();
         }
         if m.on {
