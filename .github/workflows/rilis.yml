@@ -1,0 +1,43 @@
+name: Rilis APK
+
+# Menerbitkan APK bertanda tangan dari sebuah run "Build APK" ke GitHub Releases.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: ID run Build APK
+        required: true
+      tag:
+        description: Tag rilis, mis. v0.4.1-beta
+        required: true
+  push:
+    branches: [main]
+    paths: [.github/workflows/rilis.yml]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  rilis:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run_id || '52774286960' }}
+      TAG: ${{ inputs.tag || 'v0.4.0-beta' }}
+    steps:
+      - name: Ambil APK dari run build
+        run: gh run download "$RUN_ID" -n Xelo-apk -D hasil
+
+      - name: Cek tanda tangan
+        run: |
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs hasil/Xelo.apk
+          ls -l hasil
+
+      - name: Terbitkan Release
+        run: |
+          sha=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" -q .head_sha)
+          gh release create "$TAG" hasil/Xelo.apk --target "$sha" --latest \
+            --title "$(echo "${TAG#v}" | tr - " ")" \
+            --notes "Xelo versi beta untuk Android (ARM 32 dan 64-bit). Unduh Xelo.apk, lalu pasang. Masih beta: simpan cadangan proyekmu."
