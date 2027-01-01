@@ -1,6 +1,6 @@
 [package]
 name = "xelo"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 authors = ["Kenzylynx"]
 
@@ -16,7 +16,7 @@ package_name = "com.kenzylynx.xelo"
 label = "Xelo"
 # Naikkan tiap rilis. GitHub Actions menimpa version_code dengan nomor build.
 version_code = 2
-version_name = "0.4.0-beta"
+version_name = "0.4.1-beta"
 # Ikon aplikasi ada di folder res/.
 res = "res"
 icon = "@mipmap/ic_launcher"

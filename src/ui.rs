@@ -165,6 +165,9 @@ fn workspace(app: &App) -> usize {
 pub fn top_bar(app: &mut App, input: &Input, l: &Layout, u: f32) {
     panel(l.top, BAR);
     icons::draw(Icon::Logo, vec2(13.0 * u, l.top.h / 2.0), 7.0 * u, TEXT);
+    if input.hit(Rect::new(0.0, l.top.y, 24.0 * u, l.top.h)) {
+        app.go_home();
+    }
     for (menu, name) in [(Menu::File, "File"), (Menu::Edit, "Edit"), (Menu::Add, "Add")] {
         if flat_button(input, menu_button(menu, l, app, u), name, app.menu == Some(menu)) {
             toggle_menu(app, menu);
@@ -1686,6 +1689,7 @@ pub fn node_editor(app: &mut App, input: &Input, view: Rect, u: f32) {
 
 #[derive(Clone, Copy)]
 enum Command {
+    Home,
     New,
     Save,
     Open,
@@ -1701,7 +1705,7 @@ enum Command {
 fn menu_items(menu: Menu) -> Vec<(&'static str, Command)> {
     use Command::*;
     match menu {
-        Menu::File => vec![("Proyek baru", New), ("Buka proyek", Open), ("Simpan", Save), ("Simpan sebagai", Do(Act::Pad(Field::SaveAs))), ("Ganti nama", Do(Act::Pad(Field::Rename))), ("Impor OBJ", Do(Act::Import(Format::Obj))), ("Impor STL", Do(Act::Import(Format::Stl))), ("Impor glTF", Do(Act::Import(Format::Gltf))), ("Impor FBX", Do(Act::Import(Format::Fbx))), ("Ekspor OBJ", Do(Act::Export(Format::Obj))), ("Ekspor STL", Do(Act::Export(Format::Stl))), ("Ekspor GLB", Do(Act::Export(Format::Gltf))), ("Ekspor FBX", Do(Act::Export(Format::Fbx))), ("Render", Do(Act::Render)), ("Simpan render PNG", Do(Act::SavePng)), ("Ekspor video", Do(Act::Anim(AnimAct::ExportVideo))), ("Server MCP (AI)", Mcp)],
+        Menu::File => vec![("Beranda", Home), ("Proyek baru", New), ("Buka proyek", Open), ("Simpan", Save), ("Simpan sebagai", Do(Act::Pad(Field::SaveAs))), ("Ganti nama", Do(Act::Pad(Field::Rename))), ("Impor OBJ", Do(Act::Import(Format::Obj))), ("Impor STL", Do(Act::Import(Format::Stl))), ("Impor glTF", Do(Act::Import(Format::Gltf))), ("Impor FBX", Do(Act::Import(Format::Fbx))), ("Ekspor OBJ", Do(Act::Export(Format::Obj))), ("Ekspor STL", Do(Act::Export(Format::Stl))), ("Ekspor GLB", Do(Act::Export(Format::Gltf))), ("Ekspor FBX", Do(Act::Export(Format::Fbx))), ("Render", Do(Act::Render)), ("Simpan render PNG", Do(Act::SavePng)), ("Ekspor video", Do(Act::Anim(AnimAct::ExportVideo))), ("Server MCP (AI)", Mcp)],
         Menu::Edit => vec![("Undo", Undo), ("Redo", Redo), ("Duplikat", Do(Act::Duplicate)), ("Hapus", Do(Act::Remove)), ("Pilih semua", SelectAll), ("Input angka", Do(Act::Pad(Field::Apply)))],
         Menu::Add => vec![
             ("Kubus", Add(Shape2::Mesh(Shape::Cube))),
@@ -1783,6 +1787,7 @@ pub fn menu(app: &mut App, input: &Input, l: &Layout, u: f32) {
         app.menu = None;
     }
     match chosen {
+        Some(Command::Home) => app.go_home(),
         Some(Command::New) => app.new_project(),
         Some(Command::Save) => app.message = if app.save() { "Tersimpan".into() } else { "Gagal menyimpan".into() },
         Some(Command::Open) => app.show_projects(),

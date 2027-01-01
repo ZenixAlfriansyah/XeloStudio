@@ -7,6 +7,7 @@ mod audio;
 mod extra;
 mod files;
 mod gizmo;
+mod home;
 mod icons;
 mod izin;
 mod mcp;
@@ -16,6 +17,7 @@ mod scene;
 mod studio;
 mod system;
 mod ui;
+mod update;
 mod view3d;
 
 use app::{App, Tool};
@@ -62,6 +64,8 @@ async fn main() {
     }
     system::install_crash_log();
     let mut app = App::new();
+    app.go_home();
+    update::start();
     if let Some(notice) = system::crash_notice() {
         app.message = notice;
     }
@@ -116,6 +120,18 @@ async fn main() {
             continue;
         }
         let u = screen_height() / 400.0;
+        // Beranda menggantikan seluruh editor selama terbuka.
+        if app.home.is_some() {
+            home::frame(&mut app, u);
+            if app.dirty {
+                app.sim_reset();
+                if !app.save() {
+                    app.message = "Gagal menyimpan otomatis".into();
+                }
+            }
+            next_frame().await;
+            continue;
+        }
         let layout = ui::layout(u);
         let full = layout.view;
         // Geometry Nodes: hasil di atas, node di bawah.

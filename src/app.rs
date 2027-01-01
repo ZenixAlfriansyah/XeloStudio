@@ -128,6 +128,10 @@ pub enum Field {
     /// 0..2 warna latar, 3 kekuatan pendar.
     World(usize),
     SaveAs,
+    /// Kotak cari di beranda.
+    Find,
+    /// Nama baru untuk proyek yang dipilih di beranda.
+    CardName,
     Rename,
 }
 
@@ -356,6 +360,8 @@ pub struct App {
     /// Nama proyek yang dibuka.
     pub project: String,
     pub browser: Option<crate::projects::Browser>,
+    /// Terbuka = beranda menutupi editor.
+    pub home: Option<crate::home::Home>,
     pub file_picker: Option<crate::files::Picker>,
     /// Folder terakhir tempat berkas dipilih.
     pub last_dir: Option<std::path::PathBuf>,
@@ -440,8 +446,10 @@ impl App {
     /// Kembali ke editor kosong; server MCP tetap jalan.
     pub fn clear_scene(&mut self) {
         let mcp = std::mem::replace(&mut self.mcp, crate::mcp::Mcp::off());
+        let home = self.home.take();
         *self = App::blank();
         self.mcp = mcp;
+        self.home = home;
     }
 
     /// Editor kosong berisi satu kubus, belum terikat berkas.
@@ -518,6 +526,7 @@ impl App {
             pad: None,
             project: "Proyek 1".into(),
             browser: None,
+            home: None,
             file_picker: None,
             last_dir: None,
             drag: None,
@@ -1203,6 +1212,8 @@ impl App {
             },
             Field::World(k) => (["Latar merah (0 - 1)", "Latar hijau (0 - 1)", "Latar biru (0 - 1)", "Pendar (0 - 4)", "Kabut (0 - 1)", "Tinggi kabut (0 = merata)", "Awan (0 - 1)", "Hujan (0 - 1)", "Angin (0 - 2)", "Air (0 - 1 riak, 1 - 2 deras)", "Kabut merah (0 - 1)", "Kabut hijau (0 - 1)", "Kabut biru (0 - 1)", "Density volume (0 - 5)", "Noise volume (0 - 1)", "Anisotropy (-0.9 - 0.9)", "Anisotropy kabut (-0.9 - 0.9)", "Kekuatan angin (-20 - 20)", "Seed", "Ukuran (0.2 - 4)", "Kerapatan (0.1 - 2.5)", "Kedalaman sungai (0 - 3)"][k].into(), format!("{:.2}", self.world_value(k))),
             Field::SaveAs => ("Simpan sebagai".into(), String::new()),
+            Field::Find => ("Cari proyek".into(), self.home.as_ref().map_or_else(String::new, |h| h.query.clone())),
+            Field::CardName => ("Nama baru proyek".into(), self.home.as_ref().map_or_else(String::new, |h| h.target.to_uppercase())),
             Field::Rename => ("Nama baru proyek".into(), self.project.to_uppercase()),
             Field::LineRadius => ("Tebal garis".into(), format!("{}", self.line_radius)),
             Field::PaintRadius => ("Radius kuas".into(), format!("{:.2}", self.paint_radius)),
@@ -1216,7 +1227,7 @@ impl App {
                 None => return,
             },
         };
-        self.pad = Some(Pad { field, title, buffer: value, letters: matches!(field, Field::Text | Field::SaveAs | Field::Rename) });
+        self.pad = Some(Pad { field, title, buffer: value, letters: matches!(field, Field::Text | Field::SaveAs | Field::Rename | Field::Find | Field::CardName) });
     }
 
     pub fn confirm_pad(&mut self) {
@@ -1224,6 +1235,8 @@ impl App {
         match pad.field {
             Field::SaveAs => return self.save_as(&pad.buffer),
             Field::Rename => return self.rename_project(&pad.buffer),
+            Field::Find => return self.find_project(pad.buffer),
+            Field::CardName => return self.rename_card(&pad.buffer),
             _ => {}
         }
         if pad.field == Field::Text {

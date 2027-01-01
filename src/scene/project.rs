@@ -58,6 +58,24 @@ impl Library {
         (1..).map(|n| format!("Proyek {n}")).find(|n| !self.exists(n)).unwrap_or_default()
     }
 
+    /// Gambar kecil proyek untuk beranda.
+    pub fn thumb(&self, name: &str) -> PathBuf {
+        self.folder().join(format!("{name}.png"))
+    }
+
+    pub fn modified(&self, name: &str) -> Option<std::time::SystemTime> {
+        fs::metadata(self.path(name)).ok()?.modified().ok()
+    }
+
+    /// Salinan baru bernama "Nama 2", "Nama 3", ...
+    pub fn duplicate(&self, name: &str) -> Result<String> {
+        let text = self.read(name)?;
+        let short: String = name.chars().take(MAX_NAME - 4).collect();
+        let copy = (2..).map(|n| format!("{} {n}", short.trim_end())).find(|n| !self.exists(n)).unwrap_or_default();
+        self.write(&copy, &text)?;
+        Ok(copy)
+    }
+
     pub fn read(&self, name: &str) -> Result<String> {
         fs::read_to_string(self.path(name))
     }
@@ -77,11 +95,15 @@ impl Library {
         if from.to_lowercase() != to.to_lowercase() && self.exists(to) {
             return Err(Error::new(ErrorKind::AlreadyExists, "nama sudah dipakai"));
         }
-        fs::rename(self.path(from), self.path(to))
+        fs::rename(self.path(from), self.path(to))?;
+        let _ = fs::rename(self.thumb(from), self.thumb(to));
+        Ok(())
     }
 
     pub fn delete(&self, name: &str) -> Result<()> {
-        fs::remove_file(self.path(name))
+        fs::remove_file(self.path(name))?;
+        let _ = fs::remove_file(self.thumb(name));
+        Ok(())
     }
 
     /// Menyisihkan berkas yang tidak terbaca supaya tidak tertimpa.
@@ -177,6 +199,14 @@ mod tes {
         lib.rename("Rumah", "rumah").unwrap();
         lib.rename("rumah", "Mobil").unwrap();
         assert_eq!(lib.list(), ["Mobil", "Proyek 1"]);
+        fs::write(lib.thumb("Mobil"), "gambar").unwrap();
+        assert_eq!(lib.duplicate("Mobil").unwrap(), "Mobil 2");
+        assert!(lib.modified("Mobil 2").is_some());
+        lib.rename("Mobil", "Truk").unwrap();
+        assert!(lib.thumb("Truk").is_file() && !lib.thumb("Mobil").is_file());
+        lib.delete("Truk").unwrap();
+        assert!(!lib.thumb("Truk").is_file());
+        lib.rename("Mobil 2", "Mobil").unwrap();
         lib.quarantine("Mobil").unwrap();
         lib.delete("Proyek 1").unwrap();
         assert!(lib.list().is_empty());

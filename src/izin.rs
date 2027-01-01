@@ -7,6 +7,9 @@ mod sistem {
     }
     pub fn request() {}
     pub fn open_settings() {}
+    pub fn open_url(url: &str) {
+        println!("buka: {url}");
+    }
     pub fn files_dir() -> Option<String> {
         None
     }
@@ -129,6 +132,24 @@ mod sistem {
         }
     }
 
+    /// Membuka alamat web di peramban HP.
+    pub fn open_url(url: &str) {
+        if !url.starts_with("https://") || url.contains('\0') {
+            return;
+        }
+        unsafe {
+            with_env(|env| {
+                let uri_class = class(env, b"android/net/Uri\0");
+                let parse = (**env).GetStaticMethodID.unwrap()(env, uri_class, b"parse\0".as_ptr() as _, b"(Ljava/lang/String;)Landroid/net/Uri;\0".as_ptr() as _);
+                let text = string(env, url);
+                let uri = (**env).CallStaticObjectMethod.unwrap()(env, uri_class, parse, text);
+                let action = string(env, "android.intent.action.VIEW");
+                let intent = ndk_utils::new_object!(env, "android/content/Intent", "(Ljava/lang/String;Landroid/net/Uri;)V", action, uri);
+                ndk_utils::call_void_method!(env, android::ACTIVITY, "startActivity", "(Landroid/content/Intent;)V", intent);
+            })
+        }
+    }
+
     /// Cadangan bila dialog izin tidak muncul lagi ("Jangan tanya lagi").
     pub fn open_settings() {
         unsafe {
@@ -139,4 +160,4 @@ mod sistem {
     }
 }
 
-pub use sistem::{files_dir, granted, open_settings, request};
+pub use sistem::{files_dir, granted, open_settings, open_url, request};

@@ -365,6 +365,13 @@ fn relay(base: String, session: String, secret: String, status: Arc<Mutex<String
     web::leave();
 }
 
+/// Mengambil halaman (dipakai pengecek pembaruan); hanya dari thread terpisah.
+pub fn fetch(url: &str) -> Option<String> {
+    let got = web::get(url);
+    web::leave();
+    got.filter(|(code, _)| *code == 200).map(|(_, text)| text)
+}
+
 /// Klien HTTP kecil. Di Android memakai HttpsURLConnection bawaan (tanpa crate TLS).
 #[cfg(target_os = "android")]
 mod web {
@@ -386,7 +393,7 @@ mod web {
         (**env).NewStringUTF.unwrap()(env, text.as_ptr())
     }
 
-    unsafe fn request(env: Env, url: &str, secret: &str, body: &str) -> Option<(u16, String)> {
+    unsafe fn request(env: Env, url: &str, secret: &str, body: Option<&str>) -> Option<(u16, String)> {
         macro_rules! check {
             ($v:expr) => {{
                 let v = $v;
@@ -399,20 +406,24 @@ mod web {
         let address = string(env, url);
         let url = check!(ndk_utils::new_object!(env, "java/net/URL", "(Ljava/lang/String;)V", address));
         let link = check!(ndk_utils::call_object_method!(env, url, "openConnection", "()Ljava/net/URLConnection;"));
-        let post = string(env, "POST");
-        check!(ndk_utils::call_void_method!(env, link, "setRequestMethod", "(Ljava/lang/String;)V", post));
-        let (key, value) = (string(env, "X-Device-Secret"), string(env, secret));
-        check!(ndk_utils::call_void_method!(env, link, "setRequestProperty", "(Ljava/lang/String;Ljava/lang/String;)V", key, value));
+        if body.is_some() {
+            let post = string(env, "POST");
+            check!(ndk_utils::call_void_method!(env, link, "setRequestMethod", "(Ljava/lang/String;)V", post));
+            let (key, value) = (string(env, "X-Device-Secret"), string(env, secret));
+            check!(ndk_utils::call_void_method!(env, link, "setRequestProperty", "(Ljava/lang/String;Ljava/lang/String;)V", key, value));
+        }
         check!(ndk_utils::call_void_method!(env, link, "setConnectTimeout", "(I)V", 10_000i32));
         check!(ndk_utils::call_void_method!(env, link, "setReadTimeout", "(I)V", 35_000i32));
-        check!(ndk_utils::call_void_method!(env, link, "setDoOutput", "(Z)V", 1i32));
-        // Kirim isi (Java byte[]).
-        let bytes = body.as_bytes();
-        let array = (**env).NewByteArray.unwrap()(env, bytes.len() as i32);
-        (**env).SetByteArrayRegion.unwrap()(env, array, 0, bytes.len() as i32, bytes.as_ptr() as _);
-        let out = check!(ndk_utils::call_object_method!(env, link, "getOutputStream", "()Ljava/io/OutputStream;"));
-        check!(ndk_utils::call_void_method!(env, out, "write", "([B)V", array));
-        check!(ndk_utils::call_void_method!(env, out, "close", "()V"));
+        if let Some(body) = body {
+            check!(ndk_utils::call_void_method!(env, link, "setDoOutput", "(Z)V", 1i32));
+            // Kirim isi (Java byte[]).
+            let bytes = body.as_bytes();
+            let array = (**env).NewByteArray.unwrap()(env, bytes.len() as i32);
+            (**env).SetByteArrayRegion.unwrap()(env, array, 0, bytes.len() as i32, bytes.as_ptr() as _);
+            let out = check!(ndk_utils::call_object_method!(env, link, "getOutputStream", "()Ljava/io/OutputStream;"));
+            check!(ndk_utils::call_void_method!(env, out, "write", "([B)V", array));
+            check!(ndk_utils::call_void_method!(env, out, "close", "()V"));
+        }
         let code = check!(ndk_utils::call_int_method!(env, link, "getResponseCode", "()I")) as u16;
         let mut reply = Vec::new();
         if code == 200 {
@@ -432,7 +443,7 @@ mod web {
         Some((code, String::from_utf8_lossy(&reply).into_owned()))
     }
 
-    pub fn post(url: &str, secret: &str, body: &str) -> Option<(u16, String)> {
+    fn send(url: &str, secret: &str, body: Option<&str>) -> Option<(u16, String)> {
         if !url.starts_with("https://") {
             return None;
         }
@@ -444,6 +455,14 @@ mod web {
             (**env).PopLocalFrame.unwrap()(env, std::ptr::null_mut());
             result
         }
+    }
+
+    pub fn post(url: &str, secret: &str, body: &str) -> Option<(u16, String)> {
+        send(url, secret, Some(body))
+    }
+
+    pub fn get(url: &str) -> Option<(u16, String)> {
+        send(url, "", None)
     }
 
     /// Thread harus dilepas dari Java sebelum selesai.
@@ -467,6 +486,15 @@ mod web {
         let mut stream = std::net::TcpStream::connect(host).ok()?;
         stream.set_read_timeout(Some(std::time::Duration::from_secs(35))).ok()?;
         write!(stream, "POST /{path} HTTP/1.1\r\nHost: {host}\r\nX-Device-Secret: {secret}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).ok()?;
+        let (head, reply) = super::read_http(&mut stream).ok()?;
+        Some((head.split_whitespace().nth(1)?.parse().ok()?, String::from_utf8_lossy(&reply).into_owned()))
+    }
+
+    pub fn get(url: &str) -> Option<(u16, String)> {
+        let (host, path) = url.strip_prefix("http://")?.split_once('/')?;
+        let mut stream = std::net::TcpStream::connect(host).ok()?;
+        stream.set_read_timeout(Some(std::time::Duration::from_secs(35))).ok()?;
+        write!(stream, "GET /{path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n").ok()?;
         let (head, reply) = super::read_http(&mut stream).ok()?;
         Some((head.split_whitespace().nth(1)?.parse().ok()?, String::from_utf8_lossy(&reply).into_owned()))
     }

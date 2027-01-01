@@ -22,7 +22,7 @@ pub fn library() -> Library {
 }
 
 impl App {
-    fn project_text(&self) -> String {
+    pub(crate) fn project_text(&self) -> String {
         save(&self.objects) + &self.anim.timeline.save() + &self.save_effects() + &self.backdrop.save() + &self.anim.audio.save() + &save_marks(&self.anim.cameras) + &save_actions(&self.anim.actions)
     }
 
@@ -37,21 +37,19 @@ impl App {
         lib.migrate();
         match lib.current().or_else(|| lib.list().into_iter().next()) {
             Some(name) => self.open_project(&name),
-            None => {
-                self.project = lib.free_name();
-                self.remember();
-            }
+            // Pemasangan baru: belum ada yang disimpan sampai pengguna membuat proyek.
+            None => self.project = lib.free_name(),
         }
     }
 
-    fn remember(&mut self) {
+    pub(crate) fn remember(&mut self) {
         if !self.save() || library().set_current(&self.project).is_err() {
             self.message = "Gagal menyimpan proyek".into();
         }
     }
 
     /// Mengganti isi editor dengan proyek `name`; semua keadaan lama dibuang.
-    fn open_project(&mut self, name: &str) {
+    pub(crate) fn open_project(&mut self, name: &str) {
         let lib = library();
         let text = lib.read(name).ok();
         let Some((text, objects)) = text.and_then(|t| load(&t).map(|o| (t, o))) else {
@@ -72,6 +70,7 @@ impl App {
         self.anim.audio = Audio::load(&text);
         self.anim.cameras = load_marks(&text);
         self.anim.actions = load_actions(&text);
+        self.home = None;
         self.set_frame(self.anim.timeline.start as f32);
         self.select_only(None);
         self.dirty = false;
@@ -81,10 +80,19 @@ impl App {
             self.message = format!("Dibuka: {name}");
         }
         self.refresh();
+        self.fit_view();
     }
 
     /// Menyimpan proyek sekarang sebelum pindah; false membatalkan perpindahan.
-    fn keep_current(&mut self) -> bool {
+    pub(crate) fn keep_current(&mut self) -> bool {
+        // Tanpa perubahan tidak perlu ditulis ulang (tanggal proyek tetap benar).
+        if !self.dirty {
+            match library().read(&self.project) {
+                Ok(old) if old == self.project_text() => return true,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => return true,
+                _ => {}
+            }
+        }
         let ok = self.save();
         if !ok {
             self.message = "Gagal menyimpan, proyek tidak diganti".into();
@@ -98,6 +106,7 @@ impl App {
         }
         self.clear_scene();
         self.project = library().free_name();
+        self.home = None;
         self.remember();
         self.message = format!("Proyek baru: {}", self.project);
     }
